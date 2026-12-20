@@ -26,7 +26,7 @@ const state = {
   score: 0, campaignScore: 0, campaignDone: [false, false, false, false],
   timer: 0, crates: [], cratesLeft: null, passengers: 0,
   banner: null, boarding: 0, failed: false, hasNext: false,
-  resultTitle: '', resultLines: [], scenicAngle: 0,
+  resultTitle: '', resultLines: [], scenicAngle: 0, light: false, trail: [],
 };
 
 function banner(text, sub = '', seconds = 4.2) {
@@ -51,6 +51,8 @@ function startMission(index, keepCampaign = true) {
   state.camera = 'chase';
   state.camHeading = state.plane.heading;
   state.camBack = 43; state.camHigh = 9; state.camPitch = 0;
+  state.light = mission.weather === 'storm' || mission.weather === 'dusk';
+  state.trail = [];
   state.mode = 'flying';
   if (!keepCampaign) { state.campaignScore = 0; state.campaignDone = [false, false, false, false]; }
   banner(mission.title, mission.brief, 7);
@@ -266,6 +268,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyF') { plane.flaps = !plane.flaps; banner(plane.flaps ? 'Flaps down.' : 'Flaps up.', plane.flaps ? 'Slower, draggier, kinder at the stall.' : '', 1.8); }
     if (e.code === 'KeyB') plane.brakes = !plane.brakes;
     if (e.code === 'KeyC') state.camera = state.camera === 'chase' ? 'cockpit' : 'chase';
+    if (e.code === 'KeyL') { state.light = !state.light; banner(state.light ? 'Searchlight on.' : 'Searchlight off.', state.light ? 'Read the snow ahead of the nose.' : '', 1.8); }
     if (e.code === 'KeyP' || e.code === 'Escape') state.mode = 'paused';
     if (e.code === 'KeyR') startMission(state.missionIndex);
     if (e.code === 'KeyM') banner(audio.toggleMute() ? 'Sound off.' : 'Sound on.', '', 1.6);
@@ -316,6 +319,18 @@ function toMenu() {
   state.banner = null;
 }
 
+// Remember where the wingtips have been, for the vapour trails.
+function recordTrail() {
+  const p = state.plane;
+  const lastPt = state.trail[state.trail.length - 1];
+  if (!p.onGround && p.speed > 26
+    && (!lastPt || Math.hypot(p.x - lastPt.x, p.z - lastPt.z) > 7)) {
+    state.trail.push({ x: p.x, y: p.y, z: p.z, heading: p.heading, bank: p.bank, t: state.time });
+  }
+  while (state.trail.length && state.time - state.trail[0].t > 2.4) state.trail.shift();
+  if (state.trail.length > 110) state.trail.splice(0, state.trail.length - 110);
+}
+
 // Menu backdrop: she circles the valley at first light, waiting for orders.
 function scenicFlight(dt) {
   state.scenicAngle += dt * 0.055;
@@ -337,18 +352,18 @@ function scenicFlight(dt) {
 // at the moments a pilot would frame. Real state, real HUD, no compositing.
 function setupShot(n) {
   const poses = {
-    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238, camPitch: 0.06,
-      plane: { x: 120, y: 730, z: 1200, heading: -0.26, bank: -0.2, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
+    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238, camPitch: 0.03, camBack: 33, camHigh: 7,
+      plane: { x: -20, y: 685, z: 730, heading: -0.3, bank: -0.34, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
       banner: ['Flare sighted on the moraine!', 'Bank left — thread the search ring.'] },
-    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4, camPitch: 0.04,
-      plane: { x: -350, y: 830, z: 820, heading: -0.38, bank: 0.18, pitch: 0.02, speed: 52, throttle: 0.6, fuel: 76 },
-      crate: { x: -570, y: 745, z: 570 },
+    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4, camPitch: -0.06, camBack: 34, camHigh: 9,
+      plane: { x: -360, y: 845, z: 650, heading: -0.66, bank: 0.3, pitch: 0.02, speed: 52, throttle: 0.6, fuel: 76 },
+      crate: { x: -545, y: 765, z: 505 },
       banner: ['Crate away!', 'Watch her drift toward the tents.'] },
-    3: { mission: 2, objective: 0, camera: 'cockpit', score: 860, timer: 244,
+    3: { mission: 2, objective: 0, camera: 'cockpit', score: 860, timer: 244, light: true,
       plane: { x: -665, y: 745, z: -620, heading: -0.36, bank: -0.07, pitch: -0.07, speed: 45, throttle: 0.42, fuel: 63, flaps: true },
       banner: ['Shelf strip in sight — through the whiteout.', 'Flaps down. Amber lights, steady hands.'] },
-    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5, camPitch: 0.05,
-      plane: { x: 160, y: 470, z: 2380, heading: -0.14, bank: 0.12, pitch: -0.04, speed: 50, throttle: 0.48, fuel: 54, flaps: true },
+    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5, camPitch: 0.07, camBack: 33, camHigh: 7, light: true,
+      plane: { x: 140, y: 510, z: 2380, heading: -0.17, bank: 0.24, pitch: -0.04, speed: 50, throttle: 0.48, fuel: 54, flaps: true },
       banner: ['Kestrel Base ahead — bring them home.', 'Five souls aboard. Grease this one.'] },
   };
   const pose = poses[n];
@@ -371,7 +386,24 @@ function setupShot(n) {
   state.plane.vy = pose.plane.speed * Math.sin(pose.plane.pitch);
   state.plane.sink = state.plane.vy;
   state.camHeading = pose.plane.heading;
-  state.camBack = 44; state.camHigh = 10; state.camPitch = pose.camPitch || 0;
+  state.camBack = pose.camBack ?? 44; state.camHigh = pose.camHigh ?? 10; state.camPitch = pose.camPitch || 0;
+  state.light = !!pose.light;
+  // Pre-fly the last two seconds of arc so the wingtip trails are real.
+  state.trail = [];
+  {
+    const turn = Math.tan(pose.plane.bank) * 9.81 / Math.max(pose.plane.speed, 16);
+    let { x, y, z } = pose.plane;
+    let heading = pose.plane.heading;
+    const pts = [];
+    for (let i = 0; i < 42; i++) {
+      pts.push({ x, y, z, heading, bank: pose.plane.bank, t: 14.35 - i * 0.055 });
+      heading -= turn * 0.055;
+      x -= Math.sin(heading) * pose.plane.speed * 0.055;
+      z += Math.cos(heading) * pose.plane.speed * 0.055;
+      y -= pose.plane.speed * Math.sin(pose.plane.pitch) * 0.055;
+    }
+    state.trail = pts.reverse();
+  }
   state.crates = pose.crate
     ? [{ ...pose.crate, vx: 0, vz: 0, vy: -9, spin: 0.4, landed: false }] : [];
   state.time = 14.35;
@@ -402,6 +434,7 @@ function frame(now) {
   if (state.mode === 'menu') {
     state.time += dt;
     scenicFlight(dt);
+    recordTrail();
     audio.fly(state.plane, state.weather, false);
     audio.music(dt, true);
   } else if (state.mode === 'flying') {
@@ -435,6 +468,7 @@ function frame(now) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     state.camHeading += diff * Math.min(1, dt * 3.4);
+    recordTrail();
     audio.fly(state.plane, state.weather, true);
   } else if (state.mode === 'debrief') {
     state.time += dt;

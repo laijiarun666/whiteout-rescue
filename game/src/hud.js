@@ -227,6 +227,7 @@ function scoreCard(ctx, W, state) {
   if (state.cratesLeft !== null) extras.push(`CRATES ${state.cratesLeft}`);
   if (state.passengers) extras.push(`SOULS ABOARD ${state.passengers}`);
   if (state.plane.flaps) extras.push('FLAPS');
+  if (state.light) extras.push('LIGHT');
   text(ctx, extras.join('   ') || 'SAR · KESTREL RANGE', x + 18, 96, 12.5, '#9fb4c9', 650);
 }
 
@@ -344,8 +345,11 @@ export function drawHud(ctx, W, H, state, cam) {
   minimap(ctx, W - mapSize - 18, cockpit ? H - mapSize - 18 : H - panelH - mapSize - 14, mapSize, state);
 
   if (!cockpit) {
-    text(ctx, 'W/S throttle · ←→↑↓ or hold mouse to fly · F flaps · SPACE drop · C cockpit · B brakes · P pause · R restart · M mute',
-      W / 2, H - panelH - 16, 12.5, 'rgba(234,242,250,0.82)', 600, 'center');
+    const hint = 'W/S throttle · arrows / mouse fly · F flaps · SPACE drop · L searchlight · C cockpit · B brakes · P pause';
+    ctx.font = `600 12.5px ${FONT}`;
+    const hw = ctx.measureText(hint).width + 30;
+    panel(ctx, W / 2 - hw / 2, H - panelH - 30, hw, 24, 12, 'rgba(13,22,34,0.55)');
+    text(ctx, hint, W / 2, H - panelH - 17.5, 12.5, 'rgba(234,242,250,0.92)', 600, 'center');
   }
 }
 
@@ -376,7 +380,7 @@ export function drawMenu(ctx, W, H, state) {
     54, 302 + 4 * 66 + 22, 14.5, '#ffd9a0', 700);
   text(ctx, 'W/S throttle · arrows or hold mouse to bank & pitch · F flaps · SPACE drop crate',
     54, H - 52, 13.5, '#c9d8e8', 600);
-  text(ctx, 'C cockpit / chase · B brakes · P pause · R restart · M mute · bank turns her — pitch trades speed for height',
+  text(ctx, 'C cockpit / chase · L searchlight · B brakes · P pause · R restart · M mute · bank turns her — pitch trades speed for height',
     54, H - 28, 13.5, '#8fa6bc', 550);
   if (state.campaignScore > 0) {
     text(ctx, `CAMPAIGN SCORE ${state.campaignScore}`, W - 40, 48, 18, '#ffd23e', 800, 'right');
@@ -413,5 +417,5 @@ export function drawPause(ctx, W, H) {
   text(ctx, 'HOLDING PATTERN', W / 2, H / 2 - 62, 28, '#ffd9a0', 900, 'center');
   text(ctx, 'The valley waits. So do they.', W / 2, H / 2 - 26, 15, '#c9d8e8', 600, 'center');
   text(ctx, 'P / ESC — resume      R — restart sortie      Q — hangar', W / 2, H / 2 + 26, 15, '#f4f8fc', 700, 'center');
-  text(ctx, 'W/S throttle · arrows / mouse fly · F flaps · SPACE drop · C camera', W / 2, H / 2 + 60, 13, '#8fa6bc', 550, 'center');
+  text(ctx, 'W/S throttle · arrows / mouse fly · F flaps · SPACE drop · L searchlight · C camera', W / 2, H / 2 + 60, 13, '#8fa6bc', 550, 'center');
 }

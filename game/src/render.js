@@ -137,6 +137,42 @@ function drawSky(ctx, W, H, state, cam) {
     ctx.globalAlpha = 1;
   }
 
+  // Aurora over the range at the dark ends of the day: three curtains
+  // hanging off the top of the sky, rayed, breathing slowly, wheeling
+  // with your heading so turning north brings them overhead.
+  if (w.aurora > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bands = [
+      { y: 0.0, h: 0.38, hue: '86,255,178', a: 0.42, ph: 0 },
+      { y: 0.04, h: 0.30, hue: '64,224,208', a: 0.32, ph: 2.1 },
+      { y: 0.10, h: 0.18, hue: '150,120,255', a: 0.18, ph: 4.4 },
+    ];
+    for (const band of bands) {
+      const top = [], bot = [];
+      for (let x = -20; x <= W + 20; x += 14) {
+        const u = x / W;
+        const wave = Math.sin(u * 5.2 + cam.heading * 2.4 + band.ph + state.time * 0.07) * 0.045
+          + Math.sin(u * 11.7 - cam.heading * 3.1 + band.ph * 2) * 0.02;
+        const yTop = H * (band.y + wave);
+        const rays = 0.72 + 0.28 * Math.sin(u * 90 + band.ph * 7 + state.time * 0.35);
+        top.push([x, yTop]);
+        bot.push([x, yTop + H * band.h * rays]);
+      }
+      const g = ctx.createLinearGradient(0, H * band.y, 0, H * (band.y + band.h));
+      g.addColorStop(0, `rgba(${band.hue},${band.a * w.aurora})`);
+      g.addColorStop(0.55, `rgba(${band.hue},${band.a * 0.45 * w.aurora})`);
+      g.addColorStop(1, `rgba(${band.hue},0)`);
+      ctx.beginPath();
+      top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Sun: a wide warm bloom along the horizon, a tighter halo, then the
   // disc itself. Placed by its true direction so it swings as you turn.
   const sx = Math.sin(w.sunAz) * Math.cos(w.sunEl), sy = Math.sin(w.sunEl);
@@ -710,11 +746,11 @@ function drawCamp(ctx, state, cam, camp) {
       const t = i / 7;
       const q = cam.project(
         camp.x + w.wind[0] * t * 9 + Math.sin(state.time * 1.4 + i * 1.7) * 4,
-        y + 12 + t * 95, camp.z + w.wind[1] * t * 9);
+        y + 12 + t * 150, camp.z + w.wind[1] * t * 12);
       if (!q) continue;
       ctx.beginPath();
       ctx.arc(q.x, q.y, clamp(q.scale * (5 + t * 17), 1.5, 42), 0, 7);
-      ctx.fillStyle = `rgba(238,120,90,${0.2 * (1 - t) + 0.04})`;
+      ctx.fillStyle = `rgba(238,120,90,${0.3 * (1 - t) + 0.05})`;
       ctx.fill();
     }
   }
@@ -744,6 +780,20 @@ function drawBase(ctx, state, cam) {
     [[210, 220, 230], [168, 182, 198], [138, 154, 172]]);
   drawBox(ctx, cam, w, 275, terrainHeight(275, 1390) + 56, 1390, 34, 10, 34, 0,
     [[44, 66, 92], [34, 52, 74], [26, 40, 58]]);
+  // Lit windows along the hangar wall — somebody is awake, keeping soup warm.
+  for (let i = 0; i < 6; i++) {
+    const wx2 = bx - 38 + i * 15, wz2 = bz - 66;
+    const q = cam.project(wx2, terrainHeight(wx2, wz2) + 16, wz2);
+    if (!q) continue;
+    const r = clamp(q.scale * 3.4, 1.2, 9);
+    const glow = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * 2.6);
+    glow.addColorStop(0, 'rgba(255,196,110,0.95)');
+    glow.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(q.x, q.y, r * 2.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffe2ae';
+    ctx.fillRect(q.x - r * 0.55, q.y - r * 0.7, r * 1.1, r * 1.4);
+  }
   // Windsock, telling the truth about the valley wind.
   const wx = -95, wz = 1330, wy = terrainHeight(wx, wz);
   const poleTop = cam.project(wx, wy + 30, wz), poleBase = cam.project(wx, wy, wz);
@@ -777,8 +827,17 @@ function drawGate(ctx, state, cam, obj, active) {
   ctx.beginPath();
   pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
   ctx.closePath();
-  ctx.fillStyle = active ? 'rgba(255,150,50,0.10)' : 'rgba(160,200,235,0.07)';
+  ctx.fillStyle = active ? 'rgba(255,150,50,0.16)' : 'rgba(160,200,235,0.07)';
   ctx.fill();
+  if (active) {
+    // A halo under the ring so it burns through dawn haze at distance.
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.closePath();
+    ctx.lineWidth = clamp(pts[0].scale * 9, 5, 42);
+    ctx.strokeStyle = `rgba(255,140,40,${0.16 + 0.07 * Math.sin(state.time * 4)})`;
+    ctx.stroke();
+  }
   const width = clamp(pts[0].scale * 3.2, 2, 15);
   for (let i = 0; i < 28; i++) {
     ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
@@ -973,6 +1032,37 @@ function drawPlane(ctx, state, cam) {
     ctx.beginPath(); ctx.arc(hub.x, hub.y, clamp(hub.scale * 0.62, 2.5, 12), 0, 7);
     ctx.fillStyle = '#e85d0c'; ctx.fill();
   }
+  // Navigation lights: red port, green starboard, white tail strobe and
+  // the red beacon pulsing on her spine — she is findable in the murk too.
+  const nav = [[-8.9, 2.05, -1.15, '#ff3b30'], [8.9, 2.05, -1.15, '#2ee66b'],
+    [0, 1.0, 7.0, '#ffffff']];
+  for (const [lx, ly, lz, col] of nav) {
+    const v = T(lx, ly, lz);
+    const q = cam.project(v[0], v[1], v[2]);
+    if (!q) continue;
+    const strobe = col === '#ffffff' ? (Math.sin(state.time * 6.3) > 0.72 ? 1 : 0.25) : 1;
+    const r = clamp(q.scale * 0.85, 1.6, 7) * strobe;
+    const glow = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * 3.2);
+    glow.addColorStop(0, col);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 0.75 * strobe;
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(q.x, q.y, r * 3.2, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(q.x, q.y, r * 0.5, 0, 7);
+    ctx.fillStyle = col; ctx.fill();
+  }
+  const beaconV = T(0, 2.5, 1.8);
+  const beacon = cam.project(beaconV[0], beaconV[1], beaconV[2]);
+  if (beacon) {
+    const pulse = 0.5 + 0.5 * Math.sin(state.time * 5.2);
+    const r = clamp(beacon.scale * 0.8, 1.5, 6) * (0.6 + pulse * 0.7);
+    const glow = ctx.createRadialGradient(beacon.x, beacon.y, 0, beacon.x, beacon.y, r * 3.4);
+    glow.addColorStop(0, `rgba(255,60,40,${0.55 + pulse * 0.4})`);
+    glow.addColorStop(1, 'rgba(255,60,40,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(beacon.x, beacon.y, r * 3.4, 0, 7); ctx.fill();
+  }
   // Snow spray off the skis when she is low and fast, or rolling.
   const agl = plane.y - terrainHeight(plane.x, plane.z);
   if (agl < 26 && plane.speed > 14) {
@@ -1004,6 +1094,84 @@ function drawShadow(ctx, state, cam) {
   ctx.ellipse(q.x, q.y, r, r * 0.34, 0, 0, 7);
   ctx.fillStyle = `rgba(38,58,92,${0.34 * (1 - agl / 420)})`;
   ctx.fill();
+}
+
+// Wingtip vapour trails: condensed ribbons streaming off both tips when
+// she is working the air in a turn — the sky writing down where she has been.
+function drawTrails(ctx, state, cam) {
+  const trail = state.trail;
+  if (!trail || trail.length < 3 || state.camera === 'cockpit') return;
+  const strength = clamp(Math.abs(state.plane.bank) * 1.6, 0.25, 1);
+  for (const side of [-1, 1]) {
+    const pts = [];
+    for (const s of trail) {
+      const rx = Math.cos(s.heading), rz = Math.sin(s.heading);
+      const cb = Math.cos(s.bank), sb = Math.sin(s.bank);
+      const x = s.x + rx * side * 8.8 * cb;
+      const y = s.y + 2.05 - side * 8.8 * sb;
+      const z = s.z + rz * side * 8.8 * cb;
+      pts.push(cam.project(x, y, z));
+    }
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (!a || !b) continue;
+      const t = i / pts.length; // 0 oldest, 1 at the wingtip
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.lineWidth = clamp(b.scale * (0.5 + (1 - t) * 2.6), 0.6, 13);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = `rgba(250,252,255,${0.55 * strength * t * t})`;
+      ctx.stroke();
+    }
+  }
+}
+
+// The rescue searchlight (L): a hard white cone out of the nose that pools
+// on the snow ahead — how you read a whiteout strip or spot a tent line.
+function drawSearchlight(ctx, W, H, state, cam) {
+  if (!state.light) return;
+  const p = state.plane;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (state.camera === 'cockpit') {
+    const g = ctx.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, H * 0.52);
+    g.addColorStop(0, 'rgba(255,244,214,0.44)');
+    g.addColorStop(0.5, 'rgba(255,240,205,0.20)');
+    g.addColorStop(1, 'rgba(255,240,205,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
+    const nose = cam.project(p.x + fx * 7, p.y, p.z + fz * 7);
+    const reach = 300;
+    const tx = p.x + fx * reach, tz = p.z + fz * reach;
+    const ty = Math.max(terrainHeight(tx, tz) + 4, p.y - reach * 0.42);
+    const target = cam.project(tx, ty, tz);
+    if (nose && target) {
+      const spread = clamp(target.scale * 32, 14, 130);
+      const dx = target.x - nose.x, dy = target.y - nose.y;
+      const len = Math.max(Math.hypot(dx, dy), 1);
+      const nx = -dy / len, ny = dx / len;
+      const g = ctx.createLinearGradient(nose.x, nose.y, target.x, target.y);
+      g.addColorStop(0, 'rgba(255,246,220,0.30)');
+      g.addColorStop(1, 'rgba(255,240,200,0.05)');
+      ctx.beginPath();
+      ctx.moveTo(nose.x, nose.y);
+      ctx.lineTo(target.x + nx * spread, target.y + ny * spread);
+      ctx.lineTo(target.x - nx * spread, target.y - ny * spread);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+      const pool = ctx.createRadialGradient(target.x, target.y, 0, target.x, target.y, spread * 1.25);
+      pool.addColorStop(0, 'rgba(255,248,226,0.5)');
+      pool.addColorStop(1, 'rgba(255,248,226,0)');
+      ctx.fillStyle = pool;
+      ctx.beginPath();
+      ctx.ellipse(target.x, target.y, spread * 1.25, spread * 0.5, Math.atan2(dy, dx), 0, 7);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawCockpitFrame(ctx, W, H, state) {
@@ -1111,8 +1279,9 @@ export function renderScene(ctx, W, H, state, cam) {
   }
   drawCrates(ctx, state, cam);
   drawShadow(ctx, state, cam);
-  if (state.camera === 'cockpit') drawCockpitFrame(ctx, W, H, state);
-  else drawPlane(ctx, state, cam);
+  drawTrails(ctx, state, cam);
+  if (state.camera === 'cockpit') { drawCockpitFrame(ctx, W, H, state); drawSearchlight(ctx, W, H, state, cam); }
+  else { drawSearchlight(ctx, W, H, state, cam); drawPlane(ctx, state, cam); }
   drawSnowfall(ctx, W, H, state);
   // A gentle vignette to seat the frame.
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.52, W / 2, H / 2, H * 1.05);
