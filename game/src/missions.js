@@ -41,14 +41,14 @@ export const MISSIONS = [
     objectives: [
       { kind: 'land', x: -880, y: 545, z: -1180, r: 230, label: 'Land on the Glacier Shelf strip' },
       { kind: 'board', x: -845, y: 545, z: -1120, r: 150, label: 'Stop in the lit zone — load the party' },
-      gate(-1500, 980, -1750, -0.7, 'Exit ring — climb out of the whiteout'),
+      gate(-560, 840, -1250, 1.1, 'Exit ring — climb out of the whiteout'),
     ],
   },
   {
     id: 'home', title: 'Sortie 4 · Bring Them Home', weather: 'dusk', timeLimit: 360,
     brief: 'Five souls aboard, the storm breaking gold behind you. Ride the rings down the valley '
       + 'and grease the landing at Kestrel Base before the light goes.',
-    start: { x: -1350, y: 1080, z: -1620, heading: 0.75, speed: 55, throttle: 0.6, passengers: 5 },
+    start: { x: -480, y: 990, z: -1180, heading: 0.75, speed: 55, throttle: 0.6, passengers: 5 },
     objectives: [
       gate(-520, 920, -820, 0.55, 'Home ring — leaving the shelf'),
       gate(180, 760, -60, 0.15, 'Home ring — over the pines'),

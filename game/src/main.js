@@ -50,7 +50,7 @@ function startMission(index, keepCampaign = true) {
   state.failed = false;
   state.camera = 'chase';
   state.camHeading = state.plane.heading;
-  state.camBack = 43; state.camHigh = 9;
+  state.camBack = 43; state.camHigh = 9; state.camPitch = 0;
   state.mode = 'flying';
   if (!keepCampaign) { state.campaignScore = 0; state.campaignDone = [false, false, false, false]; }
   banner(mission.title, mission.brief, 7);
@@ -337,18 +337,18 @@ function scenicFlight(dt) {
 // at the moments a pilot would frame. Real state, real HUD, no compositing.
 function setupShot(n) {
   const poses = {
-    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238,
-      plane: { x: -150, y: 610, z: 600, heading: -0.5, bank: -0.2, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
+    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238, camPitch: 0.06,
+      plane: { x: 120, y: 730, z: 1200, heading: -0.26, bank: -0.2, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
       banner: ['Flare sighted on the moraine!', 'Bank left — thread the search ring.'] },
-    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4,
-      plane: { x: -720, y: 770, z: 760, heading: -0.4, bank: 0.24, pitch: 0.02, speed: 52, throttle: 0.6, fuel: 76 },
-      crate: { x: -985, y: 645, z: 355 },
+    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4, camPitch: 0.04,
+      plane: { x: -350, y: 830, z: 820, heading: -0.38, bank: 0.18, pitch: 0.02, speed: 52, throttle: 0.6, fuel: 76 },
+      crate: { x: -570, y: 745, z: 570 },
       banner: ['Crate away!', 'Watch her drift toward the tents.'] },
     3: { mission: 2, objective: 0, camera: 'cockpit', score: 860, timer: 244,
       plane: { x: -665, y: 745, z: -620, heading: -0.36, bank: -0.07, pitch: -0.07, speed: 45, throttle: 0.42, fuel: 63, flaps: true },
       banner: ['Shelf strip in sight — through the whiteout.', 'Flaps down. Amber lights, steady hands.'] },
-    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5,
-      plane: { x: 215, y: 480, z: 2280, heading: -0.27, bank: 0.14, pitch: -0.04, speed: 50, throttle: 0.48, fuel: 54, flaps: true },
+    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5, camPitch: 0.05,
+      plane: { x: 160, y: 470, z: 2380, heading: -0.14, bank: 0.12, pitch: -0.04, speed: 50, throttle: 0.48, fuel: 54, flaps: true },
       banner: ['Kestrel Base ahead — bring them home.', 'Five souls aboard. Grease this one.'] },
   };
   const pose = poses[n];
@@ -371,7 +371,7 @@ function setupShot(n) {
   state.plane.vy = pose.plane.speed * Math.sin(pose.plane.pitch);
   state.plane.sink = state.plane.vy;
   state.camHeading = pose.plane.heading;
-  state.camBack = 37; state.camHigh = 8;
+  state.camBack = 44; state.camHigh = 10; state.camPitch = pose.camPitch || 0;
   state.crates = pose.crate
     ? [{ ...pose.crate, vx: 0, vz: 0, vy: -9, spin: 0.4, landed: false }] : [];
   state.time = 14.35;
@@ -443,11 +443,21 @@ function frame(now) {
     audio.music(dt, !state.failed);
   }
 
+  const frameStart = performance.now();
   const cam = makeCamera(state, W, H);
   renderScene(ctx, W, H, state, cam);
   if (state.mode === 'menu') drawMenu(ctx, W, H, state);
   else if (state.mode === 'paused') { drawHud(ctx, W, H, state, cam); drawPause(ctx, W, H); }
   else if (state.mode === 'debrief') { drawHud(ctx, W, H, state, cam); drawDebrief(ctx, W, H, state); }
   else drawHud(ctx, W, H, state, cam);
+  // The range is worth its triangles, but not at the cost of the flying.
+  // If this machine can't hold a reasonable frame, coarsen the mesh once
+  // and stay there — no oscillating quality mid-approach.
+  if (state.mode !== 'shot' && !state.lowDetail) {
+    const cost = performance.now() - frameStart;
+    frameCost = frameCost === null ? cost : frameCost * 0.95 + cost * 0.05;
+    if (++frameCount > 150 && frameCost > 26) state.lowDetail = true;
+  }
 }
+let frameCost = null, frameCount = 0;
 requestAnimationFrame(frame);
