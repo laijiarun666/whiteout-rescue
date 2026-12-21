@@ -50,7 +50,7 @@ function startMission(index, keepCampaign = true) {
   state.failed = false;
   state.camera = 'chase';
   state.camHeading = state.plane.heading;
-  state.camBack = 43; state.camHigh = 9; state.camPitch = 0;
+  state.camBack = 40; state.camHigh = 7.5; state.camPitch = 0.02;
   state.light = mission.weather === 'storm' || mission.weather === 'dusk';
   state.trail = [];
   state.mode = 'flying';
@@ -352,17 +352,17 @@ function scenicFlight(dt) {
 // at the moments a pilot would frame. Real state, real HUD, no compositing.
 function setupShot(n) {
   const poses = {
-    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238, camPitch: 0.03, camBack: 33, camHigh: 7,
-      plane: { x: -20, y: 685, z: 730, heading: -0.3, bank: -0.34, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
+    1: { mission: 0, objective: 1, camera: 'chase', score: 940, timer: 238, camPitch: 0.05, camBack: 36, camHigh: 4.5, camYaw: -0.27,
+      plane: { x: 45, y: 662, z: 748, heading: -0.3, bank: -0.34, pitch: 0.05, speed: 54, throttle: 0.68, fuel: 88 },
       banner: ['Flare sighted on the moraine!', 'Bank left — thread the search ring.'] },
-    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4, camPitch: -0.06, camBack: 34, camHigh: 9,
+    2: { mission: 1, objective: 0, camera: 'chase', score: 1250, timer: 271, cratesLeft: 4, camPitch: 0.08, camBack: 37, camHigh: 5.5, camYaw: -0.38,
       plane: { x: -360, y: 845, z: 650, heading: -0.66, bank: 0.3, pitch: 0.02, speed: 52, throttle: 0.6, fuel: 76 },
-      crate: { x: -545, y: 765, z: 505 },
+      crate: { x: -505, y: 816, z: 605 },
       banner: ['Crate away!', 'Watch her drift toward the tents.'] },
     3: { mission: 2, objective: 0, camera: 'cockpit', score: 860, timer: 244, light: true,
-      plane: { x: -665, y: 745, z: -620, heading: -0.36, bank: -0.07, pitch: -0.07, speed: 45, throttle: 0.42, fuel: 63, flaps: true },
+      plane: { x: -720, y: 722, z: -760, heading: -0.36, bank: -0.07, pitch: -0.05, speed: 45, throttle: 0.42, fuel: 63, flaps: true },
       banner: ['Shelf strip in sight — through the whiteout.', 'Flaps down. Amber lights, steady hands.'] },
-    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5, camPitch: 0.07, camBack: 33, camHigh: 7, light: true,
+    4: { mission: 3, objective: 3, camera: 'chase', score: 2180, timer: 196, passengers: 5, camPitch: 0.17, camBack: 36, camHigh: 4.5, camYaw: -0.55, light: true,
       plane: { x: 140, y: 510, z: 2380, heading: -0.17, bank: 0.24, pitch: -0.04, speed: 50, throttle: 0.48, fuel: 54, flaps: true },
       banner: ['Kestrel Base ahead — bring them home.', 'Five souls aboard. Grease this one.'] },
   };
@@ -385,7 +385,8 @@ function setupShot(n) {
   state.plane.propAngle = 0.7;
   state.plane.vy = pose.plane.speed * Math.sin(pose.plane.pitch);
   state.plane.sink = state.plane.vy;
-  state.camHeading = pose.plane.heading;
+  // A three-quarter rear view: she has a fuselage, not just a wing.
+  state.camHeading = pose.plane.heading + (pose.camYaw || 0);
   state.camBack = pose.camBack ?? 44; state.camHigh = pose.camHigh ?? 10; state.camPitch = pose.camPitch || 0;
   state.light = !!pose.light;
   // Pre-fly the last two seconds of arc so the wingtip trails are real.

@@ -144,9 +144,9 @@ function drawSky(ctx, W, H, state, cam) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const bands = [
-      { y: 0.0, h: 0.38, hue: '86,255,178', a: 0.42, ph: 0 },
-      { y: 0.04, h: 0.30, hue: '64,224,208', a: 0.32, ph: 2.1 },
-      { y: 0.10, h: 0.18, hue: '150,120,255', a: 0.18, ph: 4.4 },
+      { y: -0.02, h: 0.52, hue: '86,255,178', a: 0.66, ph: 0 },
+      { y: 0.03, h: 0.42, hue: '64,224,208', a: 0.5, ph: 2.1 },
+      { y: 0.12, h: 0.26, hue: '150,120,255', a: 0.17, ph: 4.4 },
     ];
     for (const band of bands) {
       const top = [], bot = [];
@@ -155,7 +155,7 @@ function drawSky(ctx, W, H, state, cam) {
         const wave = Math.sin(u * 5.2 + cam.heading * 2.4 + band.ph + state.time * 0.07) * 0.045
           + Math.sin(u * 11.7 - cam.heading * 3.1 + band.ph * 2) * 0.02;
         const yTop = H * (band.y + wave);
-        const rays = 0.72 + 0.28 * Math.sin(u * 90 + band.ph * 7 + state.time * 0.35);
+        const rays = 0.62 + 0.38 * Math.sin(u * 90 + band.ph * 7 + state.time * 0.35);
         top.push([x, yTop]);
         bot.push([x, yTop + H * band.h * rays]);
       }
@@ -903,7 +903,7 @@ function drawCrates(ctx, state, cam) {
       // Parachute canopy above the falling crate.
       const canopy = cam.project(crate.x, crate.y + 13, crate.z);
       if (canopy) {
-        const r = clamp(canopy.scale * 11, 3, 60);
+        const r = clamp(canopy.scale * 15, 3, 92);
         ctx.beginPath();
         ctx.ellipse(canopy.x, canopy.y, r, r * 0.42, 0, Math.PI, 0);
         ctx.closePath();
@@ -917,7 +917,7 @@ function drawCrates(ctx, state, cam) {
         ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,50,40,0.7)'; ctx.stroke();
       }
     }
-    drawBox(ctx, cam, state.weather, crate.x, crate.y, crate.z, 7, 6, 7, crate.spin ?? 0,
+    drawBox(ctx, cam, state.weather, crate.x, crate.y, crate.z, 8.6, 7.4, 8.6, crate.spin ?? 0,
       [[196, 142, 84], [168, 118, 66], [140, 96, 52]]);
   }
 }
@@ -972,7 +972,16 @@ function drawPlane(ctx, state, cam) {
     }
   }
   // Cabin glass, wrapped dark against the orange.
-  addBox(0, 1.28, -2.5, 2.9, 1.15, 2.6, [38, 62, 88], [30, 50, 72]);
+  addBox(0, 1.32, -2.4, 3.0, 1.25, 3.0, [38, 62, 88], [30, 50, 72]);
+  // Cheatline, wing stripe and the red cross on her fin: rescue livery
+  // that reads from any angle, not just from directly astern.
+  for (const s of [-1, 1]) {
+    addBox(s * 1.56, 0.02, 0.7, 0.14, 0.52, 7.6, [38, 44, 54], [38, 44, 54]);
+    addBox(s * 0.19, 2.45, 6.15, 0.08, 1.15, 0.36, [216, 38, 38], [216, 38, 38]);
+    addBox(s * 0.19, 2.45, 6.15, 0.08, 0.36, 1.15, [216, 38, 38], [216, 38, 38]);
+  }
+  addBox(0, 2.26, -1.15, 11.5, 0.07, 0.75, [250, 246, 236], [250, 246, 236]);
+  addBox(1.15, -0.55, -5.3, 0.34, 0.34, 1.7, [44, 40, 38], [44, 40, 38]);
   // High wing with white tips and a rescue stripe; tail feathers to match.
   addBox(0, 2.05, -1.15, 17.6, 0.34, 2.9, [255, 130, 32], [214, 92, 16]);
   addBox(-8.15, 2.06, -1.15, 1.5, 0.36, 2.92, [250, 248, 244], [226, 222, 214]);
@@ -1153,7 +1162,7 @@ function drawSearchlight(ctx, W, H, state, cam) {
       const len = Math.max(Math.hypot(dx, dy), 1);
       const nx = -dy / len, ny = dx / len;
       const g = ctx.createLinearGradient(nose.x, nose.y, target.x, target.y);
-      g.addColorStop(0, 'rgba(255,246,220,0.30)');
+      g.addColorStop(0, 'rgba(255,246,220,0.44)');
       g.addColorStop(1, 'rgba(255,240,200,0.05)');
       ctx.beginPath();
       ctx.moveTo(nose.x, nose.y);
@@ -1163,7 +1172,7 @@ function drawSearchlight(ctx, W, H, state, cam) {
       ctx.fillStyle = g;
       ctx.fill();
       const pool = ctx.createRadialGradient(target.x, target.y, 0, target.x, target.y, spread * 1.25);
-      pool.addColorStop(0, 'rgba(255,248,226,0.5)');
+      pool.addColorStop(0, 'rgba(255,248,226,0.68)');
       pool.addColorStop(1, 'rgba(255,248,226,0)');
       ctx.fillStyle = pool;
       ctx.beginPath();
@@ -1178,8 +1187,8 @@ function drawCockpitFrame(ctx, W, H, state) {
   const p = state.plane;
   // Pillars and glareshield: the world framed like a pilot sees it.
   ctx.fillStyle = '#1d242e';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.045, 0); ctx.lineTo(W * 0.105, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.955, 0); ctx.lineTo(W * 0.895, H); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.03, 0); ctx.lineTo(W * 0.078, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.97, 0); ctx.lineTo(W * 0.922, H); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   ctx.fillRect(0, 0, W, H * 0.04);
   ctx.beginPath();
   ctx.moveTo(W * 0.07, H); ctx.lineTo(W * 0.1, H * 0.815);
@@ -1206,12 +1215,12 @@ function drawCockpitFrame(ctx, W, H, state) {
   ctx.fillStyle = `rgba(40,36,34,${0.07 + p.throttle * 0.11})`; ctx.fill();
   ctx.beginPath();
   ctx.ellipse(W / 2, H * 0.665, W * 0.14, H * 0.26, 0, 0, 7);
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(40,36,34,0.35)'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(40,36,34,0.2)'; ctx.stroke();
   const a = p.propAngle;
   ctx.beginPath();
   ctx.moveTo(W / 2 - Math.cos(a) * W * 0.135, H * 0.665 - Math.sin(a) * H * 0.25);
   ctx.lineTo(W / 2 + Math.cos(a) * W * 0.135, H * 0.665 + Math.sin(a) * H * 0.25);
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(34,30,28,0.45)'; ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(34,30,28,0.26)'; ctx.stroke();
   ctx.beginPath(); ctx.arc(W / 2, H * 0.7, 9, 0, 7);
   ctx.fillStyle = '#e85d0c'; ctx.fill();
 }

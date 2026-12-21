@@ -304,9 +304,9 @@ export function drawHud(ctx, W, H, state, cam) {
   if (state.banner && state.time < state.banner.until) {
     const fade = clamp((state.banner.until - state.time) / 0.6, 0, 1);
     ctx.globalAlpha = fade;
-    panel(ctx, W / 2 - 300, 116, 600, state.banner.sub ? 74 : 50, 14, 'rgba(13,22,34,0.78)');
-    text(ctx, state.banner.text, W / 2, 142, 21, '#ffd9a0', 800, 'center');
-    if (state.banner.sub) text(ctx, state.banner.sub, W / 2, 170, 14.5, '#c9d8e8', 600, 'center');
+    panel(ctx, W / 2 - 262, 106, 524, state.banner.sub ? 64 : 46, 14, 'rgba(13,22,34,0.78)');
+    text(ctx, state.banner.text, W / 2, 129, 20, '#ffd9a0', 800, 'center');
+    if (state.banner.sub) text(ctx, state.banner.sub, W / 2, 153, 14, '#c9d8e8', 600, 'center');
     ctx.globalAlpha = 1;
   }
 

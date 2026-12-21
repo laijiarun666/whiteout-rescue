@@ -32,7 +32,8 @@ drawn as shaded low-poly facets with aerial-perspective fog, drifting
 clouds, falling snow, rayed aurora curtains at both ends of the day,
 wingtip vapour trails in a hard turn, navigation lights and a pulsing
 beacon, flare smoke leaning downwind over the camps, and lit windows
-at the base hangar. No engine, no assets, no network: every sound (radial engine, wind,
+at the base hangar, and rescue livery — cheatline, wing stripe and a red
+cross on the fin — that reads from a three-quarter chase view. No engine, no assets, no network: every sound (radial engine, wind,
 radio chirps, the menu tune) is synthesised with WebAudio. The source is
 split by job under `game/src/`: `world.js` (the range and weather),
 `flight.js` (how she flies), `missions.js` (the four sorties),
