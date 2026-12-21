@@ -1,6 +1,4 @@
 // audio.js — every sound is synthesised: a radial engine that follows the
-// throttle, wind over the airframe, radio chirps and a small brave tune on
-// the menu. No audio files, nothing to download.
 
 export class RescueAudio {
   constructor() {

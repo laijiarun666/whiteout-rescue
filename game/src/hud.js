@@ -1,6 +1,4 @@
 // hud.js — instruments that look flown, not drawn: round dials with needles,
-// a compass tape, a paper-chart minimap, and the mission card. Everything a
-// rescue pilot checks in one glance, lit amber against the snow glare.
 
 import { WORLD, terrainHeight } from './world.js';
 import { airspeedKt, altitudeFt, headingDeg, heightAboveGround } from './flight.js';
@@ -194,41 +192,42 @@ function minimap(ctx, x, y, size, state) {
 
 function missionCard(ctx, state) {
   const m = state.mission;
-  panel(ctx, 16, 16, 352, 104, 12);
-  text(ctx, m.title.toUpperCase(), 32, 40, 16, '#ffb347', 800);
+  panel(ctx, 16, 16, 352, 92, 12);
+  text(ctx, m.title.toUpperCase(), 32, 38, 15.5, '#ffb347', 800);
   const obj = state.objective;
-  const label = obj ? obj.label : 'Sortie complete';
-  text(ctx, label, 32, 66, 16.5, '#f4f8fc', 650);
+  const label = obj ? obj.label
+    : m.kind === 'free' ? 'Free flight — 1–4 weather · Q hangar' : 'Job complete';
+  text(ctx, label, 32, 62, 16, '#f4f8fc', 650);
   // Objective pips.
   m.objectives.forEach((o, i) => {
     const px = 40 + i * 26;
-    ctx.beginPath(); ctx.arc(px, 96, 7.5, 0, 7);
+    ctx.beginPath(); ctx.arc(px, 88, 7, 0, 7);
     ctx.fillStyle = i < state.objectiveIndex ? '#53d769'
       : i === state.objectiveIndex ? '#ff7a1a' : 'rgba(255,255,255,0.22)';
     ctx.fill();
     if (i === state.objectiveIndex) {
-      ctx.beginPath(); ctx.arc(px, 96, 11 + Math.sin(state.time * 4) * 1.6, 0, 7);
+      ctx.beginPath(); ctx.arc(px, 88, 10.5 + Math.sin(state.time * 4) * 1.6, 0, 7);
       ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,160,60,0.8)'; ctx.stroke();
     }
   });
-  text(ctx, state.weather.label, 352 - 8, 96, 12.5, '#9fb4c9', 600, 'right');
+  text(ctx, m.pay ? `${'★'.repeat(m.stars)} · PAY ${m.pay}` : state.weather.label, 352 - 8, 88, 12.5, '#9fb4c9', 600, 'right');
 }
 
 function scoreCard(ctx, W, state) {
   const w = 238, x = W - w - 16;
-  panel(ctx, x, 16, w, 104, 12);
+  panel(ctx, x, 16, w, 92, 12);
   text(ctx, 'SCORE', x + 18, 38, 11.5, '#9fb4c9', 800);
   text(ctx, String(state.score + state.campaignScore), x + w - 18, 40, 27, '#ffd23e', 800, 'right');
   const mins = Math.max(0, Math.floor(state.timer / 60));
   const secs = Math.max(0, Math.floor(state.timer % 60));
-  text(ctx, `TIME  ${mins}:${String(secs).padStart(2, '0')}`, x + 18, 70, 15,
+  text(ctx, Number.isFinite(state.timer) ? `TIME  ${mins}:${String(secs).padStart(2, '0')}` : 'FREE FLIGHT', x + 18, 66, 15,
     state.timer < 45 ? '#ff6b5e' : '#eaf2fa', 700);
   const extras = [];
   if (state.cratesLeft !== null) extras.push(`CRATES ${state.cratesLeft}`);
   if (state.passengers) extras.push(`SOULS ABOARD ${state.passengers}`);
   if (state.plane.flaps) extras.push('FLAPS');
   if (state.light) extras.push('LIGHT');
-  text(ctx, extras.join('   ') || 'SAR · KESTREL RANGE', x + 18, 96, 12.5, '#9fb4c9', 650);
+  text(ctx, extras.join('   ') || 'SAR · KESTREL RANGE', x + 18, 88, 12.5, '#9fb4c9', 650);
 }
 
 function objectiveMarker(ctx, W, H, state, cam) {
@@ -290,11 +289,12 @@ export function drawHud(ctx, W, H, state, cam) {
   else if (!plane.onGround && heightAboveGround(plane) < 105 && plane.sink < -7) {
     warnings.push(['TERRAIN — PULL UP', '#ff6b5e']);
   }
+  if (plane.icing > 0.35) warnings.push([`WING ICE ${Math.round(plane.icing * 100)}% — LIFT GOING`, '#aee2ff']);
   if (plane.fuel < 16) warnings.push(['LOW FUEL', '#ffb347']);
   if (plane.hull < 38) warnings.push(['AIRFRAME HURT', '#ffb347']);
   warnings.forEach(([label, color], i) => {
     if (Math.sin(state.time * 7) > -0.55) {
-      const y = 88 + i * 38;
+      const y = 164 + i * 38;
       panel(ctx, W / 2 - 128, y - 16, 256, 32, 9, 'rgba(60,16,12,0.72)');
       text(ctx, label, W / 2, y + 1, 16, color, 800, 'center');
     }
@@ -304,110 +304,223 @@ export function drawHud(ctx, W, H, state, cam) {
   if (state.banner && state.time < state.banner.until) {
     const fade = clamp((state.banner.until - state.time) / 0.6, 0, 1);
     ctx.globalAlpha = fade;
-    panel(ctx, W / 2 - 262, 106, 524, state.banner.sub ? 64 : 46, 14, 'rgba(13,22,34,0.78)');
-    text(ctx, state.banner.text, W / 2, 129, 20, '#ffd9a0', 800, 'center');
-    if (state.banner.sub) text(ctx, state.banner.sub, W / 2, 153, 14, '#c9d8e8', 600, 'center');
+    panel(ctx, W / 2 - 238, 96, 476, state.banner.sub ? 54 : 40, 12, 'rgba(13,22,34,0.74)');
+    text(ctx, state.banner.text, W / 2, 116, 17.5, '#ffd9a0', 800, 'center');
+    if (state.banner.sub) text(ctx, state.banner.sub, W / 2, 138, 13, '#c9d8e8', 600, 'center');
     ctx.globalAlpha = 1;
+  }
+
+  // The divert-or-push decision, when the storm asks the question.
+  if (state.divertOffered && !state.diverted && !state.pushOn) {
+    panel(ctx, W / 2 - 330, H * 0.66, 660, 74, 14, 'rgba(46,20,10,0.88)');
+    text(ctx, '⚠ ICE / FUEL — DECIDE NOW', W / 2, H * 0.66 + 22, 17, '#ffb347', 900, 'center');
+    text(ctx, '1  PUSH ON to the shelf (+400 if you make it)      2  DIVERT home to Kestrel Base',
+      W / 2, H * 0.66 + 50, 15, '#f4f8fc', 700, 'center');
   }
 
   // Instrument cluster.
   const cockpit = state.camera === 'cockpit';
-  const panelH = cockpit ? 0 : 126;
+  const panelH = cockpit ? 0 : 94;
   if (!cockpit) {
     const g = ctx.createLinearGradient(0, H - panelH, 0, H);
-    g.addColorStop(0, 'rgba(16,24,36,0.86)');
-    g.addColorStop(1, 'rgba(10,16,26,0.94)');
+    g.addColorStop(0, 'rgba(16,24,36,0.84)');
+    g.addColorStop(1, 'rgba(10,16,26,0.93)');
     ctx.fillStyle = g;
     ctx.fillRect(0, H - panelH, W, panelH);
     ctx.fillStyle = '#ff7a1a';
     ctx.fillRect(0, H - panelH, W, 3);
   }
-  const cy = cockpit ? H * 0.905 : H - 62;
-  const r = cockpit ? Math.min(56, H * 0.078) : 52;
-  const cx0 = W / 2 - r * 3.35;
+  if (cockpit) {
+    // The classic six: airspeed, attitude, altimeter, turn, heading, VSI —
+    const r = Math.min(54, H * 0.075), cy = H * 0.892, cx0 = W / 2 - r * 5.6;
+    dial(ctx, cx0, cy, r, airspeedKt(plane), 0, 180, 'AIRSPEED', 'KNOTS', 160);
+    horizon(ctx, cx0 + r * 2.24, cy, r, plane);
+    dial(ctx, cx0 + r * 4.48, cy, r, altitudeFt(plane) / 100, 0, 120, 'ALTITUDE', '×100 FT');
+    dial(ctx, cx0 + r * 6.72, cy, r, clamp(plane.bank * 30, -30, 30), -30, 30, 'TURN', 'DEG');
+    dial(ctx, cx0 + r * 8.96, cy, r, headingDeg(plane), 0, 360, 'HEADING', 'DEG');
+    dial(ctx, cx0 + r * 11.2, cy, r, clamp(plane.vy * 196.85 / 100, -20, 20), -20, 20, 'VERT SPEED', '×100 FPM');
+    const lights = [
+      ['ICE', plane.icing > 0.3, '#aee2ff'], ['STALL', plane.stalled, '#ff6b5e'],
+      ['FUEL', plane.fuel < 20, '#ffb347'], ['FLAPS', plane.flaps, '#53d769'],
+      ['LIGHT', state.light, '#ffd23e'], ['BRAKE', plane.brakes, '#ffb347'],
+    ];
+    lights.forEach(([label, on, color], i) => {
+      const x = W / 2 - 255 + i * 86;
+      panel(ctx, x, H * 0.788, 78, 26, 6, on ? 'rgba(70,34,8,0.95)' : 'rgba(20,28,40,0.9)');
+      text(ctx, label, x + 39, H * 0.788 + 13.5, 12.5, on ? color : '#5d7186', 900, 'center');
+    });
+    // Stick and throttle quadrant, moving with her.
+    const sx = W / 2 + plane.bank * 46, sy = H * 0.985 - plane.pitch * 60;
+    ctx.strokeStyle = '#0c1118'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(W / 2, H + 6); ctx.lineTo(sx, sy - 26); ctx.stroke();
+    ctx.strokeStyle = '#2c3540'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(W / 2, H + 6); ctx.lineTo(sx, sy - 26); ctx.stroke();
+    panel(ctx, sx - 34, sy - 52, 68, 30, 12, '#1a222d');
+    ctx.beginPath(); ctx.arc(sx - 18, sy - 37, 6, 0, 7); ctx.fillStyle = '#e63b2e'; ctx.fill();
+    text(ctx, 'SAR', sx + 12, sy - 36.5, 11, '#ffb347', 900, 'center');
+    const tx = W * 0.155;
+    panel(ctx, tx - 16, H * 0.83, 32, H * 0.14, 8, 'rgba(20,28,40,0.92)');
+    const ty = H * 0.83 + (1 - plane.throttle) * H * 0.115;
+    panel(ctx, tx - 24, ty, 48, 20, 7, '#ff7a1a');
+    text(ctx, 'THR', tx, H * 0.83 - 14, 11, '#9fb4c9', 800, 'center');
+    text(ctx, `FUEL ${Math.round(plane.fuel)}% · ICE ${Math.round(plane.icing * 100)}%`,
+      W * 0.845, H * 0.83 - 14, 12.5, plane.icing > 0.35 ? '#aee2ff' : '#9fb4c9', 800, 'center');
+    minimap(ctx, W - 140, H * 0.52, 122, state);
+    return;
+  }
+  const cy = H - 47, r = 40, cx0 = W / 2 - r * 3.35;
   dial(ctx, cx0, cy, r, airspeedKt(plane), 0, 180, 'AIRSPEED', 'KNOTS', 160);
   horizon(ctx, cx0 + r * 2.24, cy, r, plane);
   dial(ctx, cx0 + r * 4.48, cy, r, altitudeFt(plane) / 100, 0, 120, 'ALTITUDE', '×100 FT');
   dial(ctx, cx0 + r * 6.72, cy, r, clamp(plane.vy * 196.85 / 100, -20, 20), -20, 20, 'VERT SPEED', '×100 FPM');
 
-  // Throttle, fuel, hull — the three decisions.
-  const bx = 26, bw = Math.min(190, W * 0.15);
-  bar(ctx, bx, cy - 36, bw, 'THROTTLE', plane.throttle, '#ff8a28');
-  bar(ctx, bx, cy, bw, 'FUEL', plane.fuel / 100, plane.fuel < 16 ? '#e63b2e' : '#53d769');
-  bar(ctx, bx, cy + 36, bw, 'AIRFRAME', plane.hull / 100, plane.hull < 38 ? '#e63b2e' : '#7fc4e8');
+  const bx = 24, bw = 118;
+  bar(ctx, bx, cy - 25, bw, 'THROTTLE', plane.throttle, '#ff8a28');
+  bar(ctx, bx, cy + 1, bw, 'FUEL', plane.fuel / plane.fuelMax, plane.fuel < 16 ? '#e63b2e' : '#53d769');
   const wind = state.weather.wind;
   const windKt = Math.round(Math.hypot(wind[0], wind[1]) * 1.944);
   const windFrom = Math.round(((Math.atan2(-wind[0], wind[1]) * 180 / Math.PI) + 360) % 360);
-  text(ctx, `WIND ${String(windFrom).padStart(3, '0')}° / ${windKt} KT${plane.flaps ? '   ·   FLAPS DOWN' : ''}${plane.brakes ? '   ·   BRAKES' : ''}`,
-    bx, cy + 58, 12, '#9fb4c9', 650);
-
-  const mapSize = cockpit ? 148 : 116;
-  minimap(ctx, W - mapSize - 18, cockpit ? H - mapSize - 18 : H - panelH - mapSize - 14, mapSize, state);
-
-  if (!cockpit) {
-    const hint = 'W/S throttle · arrows / mouse fly · F flaps · SPACE drop · L searchlight · C cockpit · B brakes · P pause';
-    ctx.font = `600 12.5px ${FONT}`;
-    const hw = ctx.measureText(hint).width + 30;
-    panel(ctx, W / 2 - hw / 2, H - panelH - 30, hw, 24, 12, 'rgba(13,22,34,0.55)');
-    text(ctx, hint, W / 2, H - panelH - 17.5, 12.5, 'rgba(234,242,250,0.92)', 600, 'center');
+  text(ctx, `WIND ${String(windFrom).padStart(3, '0')}°/${windKt}KT${plane.flaps ? ' · FLAPS' : ''}${plane.brakes ? ' · BRAKES' : ''}`,
+    bx, cy + 27, 11.5, '#9fb4c9', 650);
+  // Sectional damage + wing ice, the four ways she can be hurt.
+  const sections = [['ENG', plane.damage.engine], ['WING', plane.damage.wing],
+    ['SKI', plane.damage.skis], ['FUSE', plane.damage.fuselage]];
+  sections.forEach(([label, value], i) => {
+    const y = cy - 34 + i * 17;
+    text(ctx, label, 262, y, 10, '#9fb4c9', 800);
+    ctx.beginPath(); ctx.roundRect(300, y - 5, 92, 10, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(300, y - 5, Math.max(6, 92 * value / 100), 10, 5);
+    ctx.fillStyle = value < 45 ? '#e63b2e' : value < 75 ? '#ffb347' : '#7fc4e8'; ctx.fill();
+  });
+  text(ctx, 'ICE', 262, cy + 36, 10, plane.icing > 0.3 ? '#aee2ff' : '#9fb4c9', 800);
+  ctx.beginPath(); ctx.roundRect(300, cy + 31, 92, 10, 5);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+  if (plane.icing > 0.01) {
+    ctx.beginPath(); ctx.roundRect(300, cy + 31, Math.max(6, 92 * plane.icing), 10, 5);
+    ctx.fillStyle = '#aee2ff'; ctx.fill();
   }
+  minimap(ctx, W - 122, H - panelH - 118, 104, state);
 }
 
 export function drawMenu(ctx, W, H, state) {
+  if (state.tab === 'board') { drawBoard(ctx, W, H, state); return; }
   const g = ctx.createLinearGradient(0, 0, W * 0.72, 0);
   g.addColorStop(0, 'rgba(9,17,30,0.88)');
   g.addColorStop(0.75, 'rgba(9,17,30,0.55)');
   g.addColorStop(1, 'rgba(9,17,30,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  text(ctx, 'KESTREL RANGE · SEARCH & RESCUE', 54, 62, 14, '#ffb347', 800);
-  text(ctx, 'WHITEOUT', 50, 118, 76, '#f7fbff', 900);
-  text(ctx, 'RESCUE', 50, 188, 76, '#ff7a1a', 900);
-  text(ctx, 'Five climbers. One orange ski-plane. A storm coming over the range.', 54, 238, 17, '#d7e5f2', 600);
-  text(ctx, 'Find them at first light, feed them from the air, land in the whiteout, bring them home.',
-    54, 264, 15, '#a9bfd4', 550);
+  text(ctx, 'KESTREL RANGE · SEARCH & RESCUE', 54, 46, 14, '#ffb347', 800);
+  text(ctx, 'WHITEOUT', 50, 98, 68, '#f7fbff', 900);
+  text(ctx, 'RESCUE', 50, 162, 68, '#ff7a1a', 900);
+  text(ctx, 'Five climbers. One orange ski-plane. A storm coming over the range.', 54, 206, 16.5, '#d7e5f2', 600);
+  // Two doors out of the hangar: the story, or the contract board.
+  panel(ctx, 50, 228, 252, 36, 10, 'rgba(255,122,26,0.92)');
+  text(ctx, 'STORY SORTIES · 4', 176, 247, 15, '#ffffff', 900, 'center');
+  panel(ctx, 314, 228, 300, 36, 10, 'rgba(13,22,34,0.78)');
+  text(ctx, 'CONTRACT BOARD · 8 + FREE  →', 464, 247, 15, '#ffd9a0', 900, 'center');
 
   state.missions.forEach((m, i) => {
-    const y = 302 + i * 66;
+    const y = 280 + i * 62;
     const selected = i === state.menuIndex;
-    panel(ctx, 50, y, 520, 56, 12, selected ? 'rgba(255,122,26,0.92)' : 'rgba(13,22,34,0.72)');
-    text(ctx, `${i + 1}`, 78, y + 29, 24, selected ? '#ffffff' : '#ffb347', 900, 'center');
-    text(ctx, m.title, 106, y + 21, 17.5, selected ? '#ffffff' : '#f4f8fc', 800);
-    text(ctx, state.weatherLabels[i], 106, y + 42, 13, selected ? '#ffe3c8' : '#9fb4c9', 600);
-    if (state.campaignDone[i]) text(ctx, '✓ FLOWN', 548, y + 29, 13, selected ? '#ffffff' : '#53d769', 800, 'right');
+    panel(ctx, 50, y, 564, 52, 12, selected ? 'rgba(255,122,26,0.92)' : 'rgba(13,22,34,0.72)');
+    text(ctx, `${i + 1}`, 80, y + 27, 23, selected ? '#ffffff' : '#ffb347', 900, 'center');
+    text(ctx, m.title, 108, y + 19, 17, selected ? '#ffffff' : '#f4f8fc', 800);
+    const best = state.log.best[m.id];
+    text(ctx, `${state.weatherLabels[i]}${best ? `  ·  best grade ${best}` : ''}`, 108, y + 39, 12.5, selected ? '#ffe3c8' : '#9fb4c9', 600);
+    if (state.campaignDone[i]) text(ctx, '✓ FLOWN', 596, y + 27, 13, selected ? '#ffffff' : '#53d769', 800, 'right');
   });
-  text(ctx, 'ENTER — fly the selected sortie (campaign runs 1 → 4)      ↑↓ choose',
-    54, 302 + 4 * 66 + 22, 14.5, '#ffd9a0', 700);
-  text(ctx, 'W/S throttle · arrows or hold mouse to bank & pitch · F flaps · SPACE drop crate',
-    54, H - 52, 13.5, '#c9d8e8', 600);
-  text(ctx, 'C cockpit / chase · L searchlight · B brakes · P pause · R restart · M mute · bank turns her — pitch trades speed for height',
-    54, H - 28, 13.5, '#8fa6bc', 550);
+  text(ctx, `ENTER fly · ↑↓ choose · → contract board & hangar · medals ${state.log.medals.length}/8`,
+    54, 280 + 4 * 62 + 16, 14.5, '#ffd9a0', 700);
+  text(ctx, 'W/S throttle · arrows or hold mouse to bank & pitch · F flaps · SPACE drop crate · C cockpit',
+    54, H - 30, 13.5, '#c9d8e8', 600);
   if (state.campaignScore > 0) {
     text(ctx, `CAMPAIGN SCORE ${state.campaignScore}`, W - 40, 48, 18, '#ffd23e', 800, 'right');
   }
 }
 
+// The board itself: eight contracts and free flight on the left, the refit
+function drawBoard(ctx, W, H, state) {
+  ctx.fillStyle = 'rgba(8,14,24,0.62)';
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, 34, 26, W - 68, H - 52, 18, 'rgba(11,20,32,0.92)');
+  ctx.fillStyle = '#ff7a1a'; ctx.fillRect(34, 26, W - 68, 5);
+  text(ctx, 'RESCUE CONTRACT BOARD', 64, 62, 30, '#ffd9a0', 900);
+  text(ctx, '← story sorties', 64, 92, 13.5, '#9fb4c9', 700);
+  text(ctx, `MEDALS ${state.log.medals.length}/8 · CONTRACTS DONE ${state.log.contractsDone.length}/8`,
+    W - 64, 62, 15, '#ffd23e', 800, 'right');
+  text(ctx, 'Pick a job, fit three refits, beat the storm home.', W - 64, 92, 13.5, '#9fb4c9', 600, 'right');
+
+  const jobs = [...state.contracts, state.freeFlight];
+  jobs.forEach((job, i) => {
+    const y = 112 + i * 54;
+    const selected = state.focus === 'board' && i === state.boardIndex;
+    panel(ctx, 64, y, 648, 46, 10, selected ? 'rgba(255,122,26,0.94)' : 'rgba(24,36,52,0.85)');
+    const main = selected ? '#ffffff' : '#f4f8fc';
+    const sub = selected ? '#ffe3c8' : '#9fb4c9';
+    text(ctx, job.title.replace(/^Contract \d+ · /, ''), 84, y + 16, 16.5, main, 800);
+    const best = state.log.best[job.id];
+    text(ctx, job.kind === 'free'
+      ? 'No clock · keys 1–4 change the weather'
+      : `${'★'.repeat(job.stars)}${'☆'.repeat(5 - job.stars)} · ${state.contractMeta[i]} · pay ${job.pay}${best ? ` · best ${best}` : ''}`,
+    84, y + 35, 12.5, sub, 600);
+    if (state.log.contractsDone.includes(job.id)) {
+      text(ctx, '✓ DONE', 692, y + 24, 13, selected ? '#ffffff' : '#53d769', 900, 'right');
+    }
+  });
+
+  text(ctx, `HANGAR REFITS — FIT ${state.fitted.length}/3`, 748, 126, 16, '#ffb347', 900);
+  state.refits.forEach((refit, i) => {
+    const y = 140 + i * 62;
+    const fitted = state.fitted.includes(refit.id);
+    const selected = state.focus === 'hangar' && i === state.hangarIndex;
+    panel(ctx, 748, y, W - 812, 54, 10,
+      selected ? 'rgba(255,160,60,0.28)' : fitted ? 'rgba(38,64,44,0.85)' : 'rgba(24,36,52,0.85)');
+    panel(ctx, 762, y + 14, 26, 26, 7, fitted ? '#53d769' : 'rgba(255,255,255,0.12)');
+    if (fitted) text(ctx, '✓', 775, y + 28, 17, '#0c1a10', 900, 'center');
+    text(ctx, refit.name, 800, y + 17, 15.5, '#f4f8fc', 800);
+    text(ctx, refit.desc, 800, y + 36, 12, '#c9d8e8', 600);
+    text(ctx, refit.trade, W - 84, y + 17, 11.5, '#ffb347', 650, 'right');
+  });
+  // The medal log, earned ones lit.
+  text(ctx, 'PILOT LOG — MEDALS', 748, 528, 14, '#ffb347', 900);
+  state.medals.forEach((medal, i) => {
+    const x = 748 + (i % 4) * 118, y = 552 + Math.floor(i / 4) * 44;
+    const earned = state.log.medals.includes(medal.id);
+    ctx.beginPath(); ctx.arc(x + 11, y, 10, 0, 7);
+    ctx.fillStyle = earned ? '#ffd23e' : 'rgba(255,255,255,0.14)'; ctx.fill();
+    text(ctx, '★', x + 11, y + 1, 12, earned ? '#7a5200' : '#5d7186', 900, 'center');
+    text(ctx, medal.name, x + 27, y, 11.5, earned ? '#ffe9a8' : '#71879e', 700);
+  });
+  text(ctx, state.focus === 'board'
+    ? '↑↓ choose job · ENTER fly · TAB refit bench · ← story'
+    : '↑↓ choose refit · SPACE fit / remove (max 3) · TAB back to jobs · ENTER fly selected job',
+  64, H - 52, 14.5, '#ffd9a0', 700);
+}
+
 export function drawDebrief(ctx, W, H, state) {
   ctx.fillStyle = 'rgba(8,14,24,0.55)';
   ctx.fillRect(0, 0, W, H);
-  const w = 560, h = state.failed ? 330 : 396, x = W / 2 - w / 2, y = H / 2 - h / 2;
-  panel(ctx, x, y, w, h, 18, 'rgba(13,22,34,0.92)');
+  const lines = state.resultLines.length;
+  const w = 620, h = Math.min(H - 36, 196 + lines * 29), x = W / 2 - w / 2, y = H / 2 - h / 2;
+  panel(ctx, x, y, w, h, 18, 'rgba(13,22,34,0.94)');
   ctx.fillStyle = state.failed ? '#e63b2e' : '#ff7a1a';
   ctx.fillRect(x, y, w, 5);
-  text(ctx, state.failed ? 'THE MOUNTAIN WINS THIS ONE' : 'SORTIE COMPLETE',
-    W / 2, y + 48, 27, state.failed ? '#ff8a7a' : '#ffd9a0', 900, 'center');
-  text(ctx, state.resultTitle, W / 2, y + 84, 16, '#c9d8e8', 650, 'center');
+  text(ctx, state.failed ? 'THE MOUNTAIN WINS THIS ONE' : 'FLIGHT RECORDER · DEBRIEF',
+    W / 2, y + 40, 25, state.failed ? '#ff8a7a' : '#ffd9a0', 900, 'center');
+  text(ctx, state.resultTitle, W / 2, y + 72, 15, '#c9d8e8', 650, 'center');
+  const step = Math.min(29, (h - 150) / Math.max(lines, 1));
   state.resultLines.forEach((line, i) => {
-    text(ctx, line[0], x + 64, y + 132 + i * 34, 16, '#9fb4c9', 650);
-    text(ctx, line[1], x + w - 64, y + 132 + i * 34, 16, '#f4f8fc', 800, 'right');
+    text(ctx, line[0], x + 52, y + 108 + i * step, 14.5, '#9fb4c9', 650);
+    text(ctx, line[1], x + w - 52, y + 108 + i * step, 14.5, '#f4f8fc', 800, 'right');
   });
-  const promptY = y + h - 42;
   text(ctx, state.failed
     ? 'ENTER — fly it again        ESC — back to the hangar'
     : state.hasNext
-      ? 'ENTER — next sortie        ESC — back to the hangar'
-      : 'ENTER — fly the campaign again        ESC — back to the hangar',
-  W / 2, promptY, 15.5, '#ffd23e', 800, 'center');
+      ? 'ENTER — next job        ESC — back to the hangar'
+      : 'ENTER — fly it again        ESC — back to the hangar',
+  W / 2, y + h - 30, 15, '#ffd23e', 800, 'center');
 }
 
 export function drawPause(ctx, W, H) {

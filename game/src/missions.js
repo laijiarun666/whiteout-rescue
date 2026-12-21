@@ -1,6 +1,4 @@
 // missions.js — one rescue, four sorties. A climbing party is stranded as a
-// storm comes in: find them at first light, feed them from the air, put the
-// skis down on the glacier shelf in the whiteout, then bring them home.
 
 import { WORLD, campElevation } from './world.js';
 
@@ -60,14 +58,12 @@ export const MISSIONS = [
 ];
 
 // Distance from the plane to an objective, in metres (3D for rings, flat for
-// ground targets so the marker reads like a pilot would judge it).
 export function objectiveDistance(plane, obj) {
   const dx = plane.x - obj.x, dz = plane.z - obj.z;
   return obj.kind === 'gate' ? Math.hypot(dx, plane.y - obj.y, dz) : Math.hypot(dx, dz);
 }
 
 // A gate counts when she crosses its plane inside the ring; the score pays
-// for threading the middle, not just clipping the rim.
 export function gateCrossing(prev, plane, obj) {
   const fx = Math.sin(obj.heading), fz = -Math.cos(obj.heading);
   const before = (prev.x - obj.x) * fx + (prev.z - obj.z) * fz;

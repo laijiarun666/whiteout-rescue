@@ -1,6 +1,4 @@
 // world.js — the Kestrel Range: snow peaks, pine valleys, a frozen lake,
-// two ski strips and the stranded camps. Everything is a few numbers; the
-// heightfield is analytic so terrain, collision and the minimap all agree.
 
 export const WORLD = {
   name: 'Kestrel Range',
@@ -32,10 +30,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Fast integer hash + value noise. This is where the mountain stops being a
-// stack of smooth bells: ridged octaves carve aretes and gullies into the
-// high ground, gentler octaves roll the valley floor, and the same fields
-// later decide where rock shows through snow and where the pines clump, so
-// geometry, colour and forest all tell the same story.
 function hashi(x, z) {
   let n = Math.imul(x, 374761393) + Math.imul(z, 668265263);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -52,9 +46,6 @@ export function noise2(x, z) {
 const ridge = (x, z) => 1 - Math.abs(2 * noise2(x, z) - 1);
 
 // Where the pine forest wants to be: broad stands with ragged edges and
-// clearings inside them. The tree seeder and the ground colour both read
-// this, so distant forest still reads as dark ground after the individual
-// trees have shrunk below a pixel.
 export function forestDensity(x, z) {
   const stand = noise2(x / 460 + 31, z / 460 - 7);
   const rag = noise2(x / 135 - 3, z / 135 + 17);
@@ -86,9 +77,6 @@ export function onStrip(x, z, pad = 0) {
 }
 
 // Peaks and foothills with the detail carved in. Ruggedness grows with
-// height: the valley stays soft enough to land in, the high faces get
-// aretes, gullies and wind lips. Strips, lake and camps flatten afterwards,
-// so nothing playable inherits a cliff.
 function baseHeight(x, z) {
   let h = foothills(x, z);
   for (const [px, pz, ph, pr] of WORLD.peaks) {
@@ -147,9 +135,6 @@ export function hash2(x, z) {
 }
 
 // Pine forest: seeded once on a jittered grid, but the forestDensity field
-// decides where stands actually grow — dense dark woods in the sheltered
-// valley, ragged edges, clearings, then stunted loners giving up at the
-// treeline. Steep faces stay bare; pines don't cling to cliffs here.
 export const TREES = (() => {
   const trees = [];
   const L = WORLD.lake;
@@ -160,7 +145,6 @@ export const TREES = (() => {
       const h = terrainHeight(x, z);
       if (h > 800 || h < 150) continue;
       // Treeline thins rather than stops: full forest below ~560, scattered
-      // krummholz up to 800.
       const altitude = 1 - smooth(560, 800, h) * 0.92;
       const density = forestDensity(x, z);
       if (hash2(x * 3.1, z * 2.7) > density ** 1.4 * altitude * 1.25) continue;
@@ -183,8 +167,6 @@ export const TREES = (() => {
 })();
 
 // Boulders and moraine blocks where the snow would otherwise be a clean
-// sheet: talus fans under the steeps, erratics in the valley, dark ribs
-// poking through the high snowfields.
 export const ROCKS = (() => {
   const rocks = [];
   const L = WORLD.lake;
@@ -215,7 +197,6 @@ export const ROCKS = (() => {
 })();
 
 // Clouds: slow rafts drifting over the range, some low enough to snag on
-// the peaks, most sailing well above them.
 export const CLOUDS = Array.from({ length: 64 }, (_, i) => ({
   x: (hash2(i, 7) - 0.5) * 8600,
   z: (hash2(3, i) - 0.5) * 8600,
@@ -226,15 +207,6 @@ export const CLOUDS = Array.from({ length: 64 }, (_, i) => ({
 }));
 
 // Weather is a character in this game: each sortie flies in different light.
-// sun: azimuth/elevation for shading; wind: m/s vector the air mass moves at.
-//
-// The light rig matters as much as the geometry. `sunLight` and `skyLight`
-// are the two colours every slope is lit by — warm direct sun against blue
-// sky bounce — so dawn snow goes pink-gold on the east faces and violet in
-// the shadow without anyone hand-painting a facet. Fog distances are tuned
-// to the mesh that actually exists (a few kilometres, not nine), because
-// aerial perspective is what separates the ridge you're over from the one
-// behind it. `fogSun` warms the haze toward the sun's side of the sky.
 export const WEATHER = {
   dawn: {
     label: 'First light, calm', skyTop: '#22335c', skyMid: '#5f7cab', skyLow: '#c99a92', horizon: '#f8c384',

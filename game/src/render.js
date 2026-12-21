@@ -1,6 +1,4 @@
 // render.js — a small software 3D renderer on a 2D canvas. Snowfield mesh,
-// pine forest, orange tents, one very orange aeroplane. No engine, no assets:
-// every triangle below is computed from the heightfield in world.js.
 
 import {
   WORLD, TREES, ROCKS, CLOUDS, terrainHeight, campElevation, stripFrame,
@@ -11,7 +9,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // Camera basis from the plane: chase sits behind and above her, cockpit sits
-// in the left seat. Both share one projection so HUD markers line up.
 export function makeCamera(state, W, H) {
   const p = state.plane;
   const heading = state.camHeading ?? p.heading;
@@ -57,9 +54,6 @@ const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], 
 const rgbStr = (c) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
 // Aerial perspective, the thing that actually makes mountains recede: the
-// fog range sits inside the mesh that exists, and the haze itself warms up
-// on the sun's side of the sky, so looking into first light and looking
-// away from it are two different paintings.
 function fogAmount(depth, w) {
   const t = clamp((depth - w.fogNear) / (w.fogFar - w.fogNear), 0, 1);
   return t * t * (3 - 2 * t);
@@ -71,7 +65,6 @@ function fogMix(rgb, depth, w, fog = w.fog, extra = 0) {
 }
 
 // Haze colour for a point seen from the camera: cool lavender away from the
-// sun, warm gold toward it.
 function hazeColor(w, cam, x, z) {
   const dx = x - cam.cam[0], dz = z - cam.cam[2];
   const inv = 1 / Math.max(Math.hypot(dx, dz), 1);
@@ -81,9 +74,6 @@ function hazeColor(w, cam, x, z) {
 }
 
 // Two lights and nothing else: warm sun on the faces that earn it, blue sky
-// bounce everywhere, strongest looking up. Every slope, pine and boulder
-// goes through this, which is why the whole range agrees about what time
-// of day it is.
 function litColor(albedo, dot, up, w, ao = 1) {
   const sky = 0.8 + 0.34 * clamp(up, 0, 1);
   const sun = Math.pow(clamp(dot, 0, 1), 1.18);
@@ -104,7 +94,6 @@ function drawSky(ctx, W, H, state, cam) {
   const w = state.weather;
   const horizonY = H / 2 + Math.tan(cam.pitch) * cam.focal;
   // The gradient hangs off the true horizon, not the screen, so pitching
-  // the nose doesn't drag the dawn up and down with you.
   const g = ctx.createLinearGradient(0, horizonY - H * 1.0, 0, horizonY + H * 0.22);
   g.addColorStop(0, w.skyTop);
   g.addColorStop(0.42, w.skyMid);
@@ -115,7 +104,6 @@ function drawSky(ctx, W, H, state, cam) {
   ctx.fillRect(0, 0, W, H);
 
   // Stars that haven't given up yet, placed by direction so they wheel
-  // properly as you turn. Only the dark ends of the day get them.
   if (w.stars > 0) {
     for (let i = 0; i < 170; i++) {
       const az = hash2(i, 3.7) * Math.PI * 2;
@@ -138,8 +126,6 @@ function drawSky(ctx, W, H, state, cam) {
   }
 
   // Aurora over the range at the dark ends of the day: three curtains
-  // hanging off the top of the sky, rayed, breathing slowly, wheeling
-  // with your heading so turning north brings them overhead.
   if (w.aurora > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -155,7 +141,7 @@ function drawSky(ctx, W, H, state, cam) {
         const wave = Math.sin(u * 5.2 + cam.heading * 2.4 + band.ph + state.time * 0.07) * 0.045
           + Math.sin(u * 11.7 - cam.heading * 3.1 + band.ph * 2) * 0.02;
         const yTop = H * (band.y + wave);
-        const rays = 0.62 + 0.38 * Math.sin(u * 90 + band.ph * 7 + state.time * 0.35);
+        const rays = 0.84 + 0.16 * Math.sin(u * 44 + band.ph * 7 + state.time * 0.35);
         top.push([x, yTop]);
         bot.push([x, yTop + H * band.h * rays]);
       }
@@ -174,7 +160,6 @@ function drawSky(ctx, W, H, state, cam) {
   }
 
   // Sun: a wide warm bloom along the horizon, a tighter halo, then the
-  // disc itself. Placed by its true direction so it swings as you turn.
   const sx = Math.sin(w.sunAz) * Math.cos(w.sunEl), sy = Math.sin(w.sunEl);
   const sz = -Math.cos(w.sunAz) * Math.cos(w.sunEl);
   const cz = sx * cam.fwd[0] + sy * cam.fwd[1] + sz * cam.fwd[2];
@@ -182,7 +167,6 @@ function drawSky(ctx, W, H, state, cam) {
   const clear = w.snow > 0.6 ? 0.22 : 1;
   if (cz > -0.35) {
     // Project with a floor on depth so the bloom still stains the frame
-    // edge when the sun itself has just left it.
     const dz = Math.max(cz, 0.22);
     const cx = sx * cam.right[0] + sz * cam.right[2];
     const cy = sx * cam.up[0] + sy * cam.up[1] + sz * cam.up[2];
@@ -208,8 +192,6 @@ function drawSky(ctx, W, H, state, cam) {
   }
 
   // Ranges beyond the mesh: three ridged silhouettes dissolving into the
-  // haze. Integer frequencies keep the profile seamless as you turn a full
-  // circle, and the crest of the nearest layer catches the light.
   const layers = [
     { amp: 0.21, base: 0.015, seed: 5.2, shade: 0.16, alpha: 0.62 },
     { amp: 0.155, base: 0.01, seed: 11.7, shade: 0.34, alpha: 0.8 },
@@ -227,7 +209,6 @@ function drawSky(ctx, W, H, state, cam) {
       crest.push([x, horizonY - H * (layer.base + layer.amp * (0.18 + n * 0.95)), ang]);
     }
     // One fill per layer, but the colour slides from cool to sun-warmed
-    // across the frame using a horizontal gradient sampled at the edges.
     const left = crest[0][2], right = crest[crest.length - 1][2];
     const grad = ctx.createLinearGradient(0, 0, W, 0);
     for (const [t, ang] of [[0, left], [0.5, (left + right) / 2], [1, right]]) {
@@ -255,8 +236,6 @@ function drawSky(ctx, W, H, state, cam) {
 }
 
 // Clouds are painted once per weather into soft sprites — dozens of radial
-// gradient puffs, shaded underneath, lit on top — then stamped out at
-// whatever size the projection asks for. Hard-edged ellipses need not apply.
 let cloudSprites = null, cloudKey = '';
 function makeCloudSprites(w) {
   if (cloudKey === w.label && cloudSprites) return cloudSprites;
@@ -283,7 +262,6 @@ function makeCloudSprites(w) {
       blobs.push([x, y, rad]);
     }
     // Shadowed belly first, then the mid tone, then sunlit crowns riding
-    // a little higher and toward the light.
     for (const [x, y, rad] of blobs) puff(x, y + rad * 0.34, rad * 1.05, w.cloudShade, 0.4);
     for (const [x, y, rad] of blobs) puff(x, y + rad * 0.1, rad, mix3(w.cloudShade, w.cloudLit, 0.55), 0.44);
     for (const [x, y, rad] of blobs) puff(x - rad * 0.12, y - rad * 0.22, rad * 0.82, w.cloudLit, 0.58);
@@ -316,12 +294,6 @@ function drawClouds(ctx, state, cam) {
 }
 
 // ---- The range itself ----
-//
-// Three nested meshes: 32 m facets where you can read individual gullies,
-// 80 m through the middle distance, 200 m out to where the haze takes over.
-// Outer levels draw first and run underneath, so level edges never open a
-// crack. Heights are cached on their lattice, which keeps the analytic
-// heightfield — ridges and all — nearly free after the first frame.
 const heightCache = new Map();
 function cachedHeight(x, z) {
   const key = (x + 8192) * 16384 + (z + 8192);
@@ -335,10 +307,6 @@ function cachedHeight(x, z) {
 }
 
 // What a facet is made of before light touches it. Rock doesn't switch on
-// at one slope — the treeline between snow and stone wanders with the
-// noise, gullies hold their snow, strata band the cliffs, the high fields
-// carry wind streaks and blue ice, and the valley floor is dark where the
-// forest field says the pines are.
 function terrainAlbedo(mx, my, mz, slope, ao, L) {
   const lakeD = ((mx - L.x) / L.rx) ** 2 + ((mz - L.z) / L.rz) ** 2;
   const nBig = noise2(mx / 540 + 3, mz / 540);
@@ -348,7 +316,6 @@ function terrainAlbedo(mx, my, mz, slope, ao, L) {
 
   if (lakeD < 0.95) {
     // Lake ice: glass-pale, pressure ridges and refrozen cracks wandering
-    // across it, snow drifted in long tongues.
     const crack = Math.abs(noise2(mx / 210 + 60, mz / 210) - 0.5);
     let ice = mix3([168, 205, 226], [205, 228, 240], nMid);
     ice = mix3(ice, [238, 244, 250], smooth(0.55, 0.8, noise2((mx * 0.8 + mz * 0.6) / 420, (-mx * 0.6 + mz * 0.8) / 90 + 4)) * 0.8);
@@ -357,7 +324,6 @@ function terrainAlbedo(mx, my, mz, slope, ao, L) {
   }
 
   // Snow, never quite one colour: fine grain, broad drift shading, and
-  // sastrugi streaks combed along the prevailing wind on the high fields.
   const u = mx * 0.8 + mz * 0.6, v = -mx * 0.6 + mz * 0.8;
   const streak = noise2(u / 460 + 8, v / 44);
   let albedo = [238, 243, 250].map((c) => c * (0.95 + nFine * 0.07 + nMid * 0.05));
@@ -369,8 +335,6 @@ function terrainAlbedo(mx, my, mz, slope, ao, L) {
   albedo = mix3(albedo, [152, 194, 226], ice * 0.7);
 
   // Forest floor under the pines — and standing in for them once they're
-  // too far away to draw. Mottled hard, because a real treeline from the
-  // air is mostly texture.
   const forest = clamp(forestDensity(mx, mz) * 1.2 - 0.14, 0, 1)
     * (1 - smooth(540, 780, my)) * (1 - smooth(0.5, 0.95, slope));
   if (forest > 0.02) {
@@ -384,9 +348,6 @@ function terrainAlbedo(mx, my, mz, slope, ao, L) {
   albedo = mix3(albedo, mix3([162, 154, 144], [130, 122, 114], nFine), clamp(scree * 0.55, 0, 0.45));
 
   // Rock proper. The snowline on a face wanders with the noise and snow
-  // survives in the concave gullies (low AO), so cliffs come out streaked
-  // and patched instead of wearing one grey polygon per facet. Strata
-  // band by altitude, bent by the big noise so the layers fold.
   const rockEdge = 1.4 + (nMid - 0.5) * 0.85 + (nFine - 0.5) * 0.35 - smooth(900, 1600, my) * 0.18;
   let rock = smooth(rockEdge, rockEdge + 0.45, slope);
   rock *= clamp(0.25 + ao * 0.95, 0.15, 1);
@@ -401,8 +362,6 @@ function terrainAlbedo(mx, my, mz, slope, ao, L) {
 }
 
 // A facet's lit colour never changes while the weather holds, so the
-// noise-heavy albedo work happens once per facet, not once per frame.
-// New ground only enters at the mesh edges, which spreads the cost out.
 const facetCache = new Map();
 let facetWeather = '';
 
@@ -423,8 +382,6 @@ function drawTerrainLevel(ctx, state, cam, step, n, skipHalf) {
     }
   }
   // Cheap ambient occlusion from the grid itself: a vertex sitting below
-  // its neighbours is in a gully and sees less sky, a crest sees more.
-  // This is half the reason the relief reads at all in flat light.
   for (let j = 0; j <= 2 * n; j++) {
     for (let i = 0; i <= 2 * n; i++) {
       const v = verts[j][i];
@@ -446,7 +403,6 @@ function drawTerrainLevel(ctx, state, cam, step, n, skipHalf) {
       if (skipHalf && Math.abs(a.x + step / 2 - p.x) < skipHalf
         && Math.abs(a.z + step / 2 - p.z) < skipHalf) continue;
       // Alternate the diagonal by world cell (not grid index, or the mesh
-      // would flip as it recentres) so slopes don't comb one way.
       const cell = Math.round(a.x / step) + Math.round(a.z / step);
       const tris = cell % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
       tris.forEach((tri, ti) => {
@@ -471,8 +427,6 @@ function drawTerrainLevel(ctx, state, cam, step, n, skipHalf) {
     if (!rgb) {
     const ao = (tri[0].ao + tri[1].ao + tri[2].ao) / 3;
     // Mostly the smooth corner normal, with a little of the facet's own
-    // flat normal stirred back in: snowfields stay soft, but a face still
-    // catches the light differently from its neighbour.
     const ux = tri[1].x - tri[0].x, uy = tri[1].y - tri[0].y, uz = tri[1].z - tri[0].z;
     const vx = tri[2].x - tri[0].x, vy = tri[2].y - tri[0].y, vz = tri[2].z - tri[0].z;
     let fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
@@ -490,7 +444,6 @@ function drawTerrainLevel(ctx, state, cam, step, n, skipHalf) {
     facetCache.set(key, rgb);
     }
     // Valley mist on top of plain distance haze: at first light the low
-    // ground drowns a little while the peaks stay clear.
     const mist = w.mist * (1 - smooth(260, 660, my)) * smooth(420, 1500, depth);
     poly(ctx, [tri[0].s, tri[1].s, tri[2].s], fogMix(rgb, depth, w, hazeColor(w, cam, mx, mz), mist * (1 - fogAmount(depth, w))));
   }
@@ -510,8 +463,6 @@ function drawTerrain(ctx, state, cam) {
 }
 
 // Boulders: two lit faces and a snow cap, scattered where world.js said the
-// mountain sheds them. Small, but they break the clean sheet at exactly
-// the altitude you fly the drops.
 function drawRocks(ctx, state, cam) {
   const w = state.weather, p = state.plane;
   const sunRight = Math.sin(w.sunAz) * cam.right[0] - Math.cos(w.sunAz) * cam.right[2];
@@ -575,7 +526,6 @@ function drawTrees(ctx, state, cam) {
     const lit = fogMix(litColor(green, 0.78, 0.45, w), base.depth, w, haze);
 
     // Long blue shadows when the sun is low — dawn and dusk get their
-    // striped snow for free, and you can read the light off the ground.
     if (shadowLen && hgt > 8 && base.depth < 1250) {
       const len = Math.min(treeH * shadowLen, 120);
       const tx = t.x - Math.sin(w.sunAz) * len, tz = t.z + Math.cos(w.sunAz) * len;
@@ -589,7 +539,6 @@ function drawTrees(ctx, state, cam) {
 
     if (hgt < 9) {
       // Distance pine: one cone, still split lit/shade so a far stand
-      // shimmers with the same light as a near one.
       const top = { x: base.x + lean, y: base.y - hgt };
       const mid = { x: base.x + lean * 0.3, y: base.y };
       poly(ctx, [{ x: base.x - wid, y: base.y }, mid, top], sunRight < 0 ? lit : shade);
@@ -600,7 +549,6 @@ function drawTrees(ctx, state, cam) {
     ctx.fillStyle = fogMix(litColor([86, 64, 48], 0.3, 0.2, w), base.depth, w, haze);
     ctx.fillRect(base.x - wid * 0.06, base.y - hgt * 0.15, wid * 0.12, hgt * 0.15);
     // Four bough tiers with ragged widths, each cone split down the middle
-    // into the sun side and the sky side, snow dusted on the shoulders.
     const snowCol = fogMix(litColor([238, 244, 252], 0.45, 0.9, w), base.depth, w, haze);
     for (let tier = 0; tier < 4; tier++) {
       const ty = base.y - hgt * (0.1 + tier * 0.21);
@@ -659,7 +607,6 @@ function groundQuad(ctx, cam, w, points, color, alpha = 1) {
 }
 
 // Cheap line-of-sight: sample the ridge between camera and object so strips
-// and camps do not shine through mountains they are hiding behind.
 function occluded(cam, x, y, z) {
   for (let t = 0.18; t < 0.88; t += 0.1) {
     const px = cam.cam[0] + (x - cam.cam[0]) * t;
@@ -827,18 +774,18 @@ function drawGate(ctx, state, cam, obj, active) {
   ctx.beginPath();
   pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
   ctx.closePath();
-  ctx.fillStyle = active ? 'rgba(255,150,50,0.16)' : 'rgba(160,200,235,0.07)';
+  ctx.fillStyle = active ? 'rgba(255,150,50,0.22)' : 'rgba(160,200,235,0.07)';
   ctx.fill();
   if (active) {
     // A halo under the ring so it burns through dawn haze at distance.
     ctx.beginPath();
     pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();
-    ctx.lineWidth = clamp(pts[0].scale * 9, 5, 42);
-    ctx.strokeStyle = `rgba(255,140,40,${0.16 + 0.07 * Math.sin(state.time * 4)})`;
+    ctx.lineWidth = clamp(pts[0].scale * 13, 7, 56);
+    ctx.strokeStyle = `rgba(255,140,40,${0.26 + 0.09 * Math.sin(state.time * 4)})`;
     ctx.stroke();
   }
-  const width = clamp(pts[0].scale * 3.2, 2, 15);
+  const width = clamp(pts[0].scale * 4.2, 2.5, 19);
   for (let i = 0; i < 28; i++) {
     ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
     ctx.lineWidth = width;
@@ -923,8 +870,6 @@ function drawCrates(ctx, state, cam) {
 }
 
 // The aeroplane herself: high wing, fat tyres swapped for skis, rescue orange
-// with cream belly and white wingtips. Built from sections and boxes, lit by
-// fixed face shades so she reads at a glance against the snow.
 function planeTransform(plane) {
   const fx = Math.sin(plane.heading), fz = -Math.cos(plane.heading);
   const rx = Math.cos(plane.heading), rz = Math.sin(plane.heading);
@@ -974,7 +919,6 @@ function drawPlane(ctx, state, cam) {
   // Cabin glass, wrapped dark against the orange.
   addBox(0, 1.32, -2.4, 3.0, 1.25, 3.0, [38, 62, 88], [30, 50, 72]);
   // Cheatline, wing stripe and the red cross on her fin: rescue livery
-  // that reads from any angle, not just from directly astern.
   for (const s of [-1, 1]) {
     addBox(s * 1.56, 0.02, 0.7, 0.14, 0.52, 7.6, [38, 44, 54], [38, 44, 54]);
     addBox(s * 0.19, 2.45, 6.15, 0.08, 1.15, 0.36, [216, 38, 38], [216, 38, 38]);
@@ -1042,7 +986,6 @@ function drawPlane(ctx, state, cam) {
     ctx.fillStyle = '#e85d0c'; ctx.fill();
   }
   // Navigation lights: red port, green starboard, white tail strobe and
-  // the red beacon pulsing on her spine — she is findable in the murk too.
   const nav = [[-8.9, 2.05, -1.15, '#ff3b30'], [8.9, 2.05, -1.15, '#2ee66b'],
     [0, 1.0, 7.0, '#ffffff']];
   for (const [lx, ly, lz, col] of nav) {
@@ -1106,7 +1049,6 @@ function drawShadow(ctx, state, cam) {
 }
 
 // Wingtip vapour trails: condensed ribbons streaming off both tips when
-// she is working the air in a turn — the sky writing down where she has been.
 function drawTrails(ctx, state, cam) {
   const trail = state.trail;
   if (!trail || trail.length < 3 || state.camera === 'cockpit') return;
@@ -1136,14 +1078,13 @@ function drawTrails(ctx, state, cam) {
 }
 
 // The rescue searchlight (L): a hard white cone out of the nose that pools
-// on the snow ahead — how you read a whiteout strip or spot a tent line.
 function drawSearchlight(ctx, W, H, state, cam) {
   if (!state.light) return;
   const p = state.plane;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   if (state.camera === 'cockpit') {
-    const g = ctx.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, H * 0.52);
+    const g = ctx.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, H * 0.52 * (p.mods?.light || 1));
     g.addColorStop(0, 'rgba(255,244,214,0.44)');
     g.addColorStop(0.5, 'rgba(255,240,205,0.20)');
     g.addColorStop(1, 'rgba(255,240,205,0)');
@@ -1157,7 +1098,7 @@ function drawSearchlight(ctx, W, H, state, cam) {
     const ty = Math.max(terrainHeight(tx, tz) + 4, p.y - reach * 0.42);
     const target = cam.project(tx, ty, tz);
     if (nose && target) {
-      const spread = clamp(target.scale * 32, 14, 130);
+      const spread = clamp(target.scale * 32 * (p.mods?.light || 1), 14, 210);
       const dx = target.x - nose.x, dy = target.y - nose.y;
       const len = Math.max(Math.hypot(dx, dy), 1);
       const nx = -dy / len, ny = dx / len;
@@ -1185,44 +1126,75 @@ function drawSearchlight(ctx, W, H, state, cam) {
 
 function drawCockpitFrame(ctx, W, H, state) {
   const p = state.plane;
-  // Pillars and glareshield: the world framed like a pilot sees it.
-  ctx.fillStyle = '#1d242e';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.03, 0); ctx.lineTo(W * 0.078, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.97, 0); ctx.lineTo(W * 0.922, H); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.fillRect(0, 0, W, H * 0.04);
+  // A real little cockpit: thick windshield pillars, a centre post, the
+  const frame = ctx.createLinearGradient(0, 0, 0, H);
+  frame.addColorStop(0, '#232c38'); frame.addColorStop(1, '#10161f');
+  ctx.fillStyle = frame;
+  // Side pillars, raked like a bush plane's.
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.055, 0); ctx.lineTo(W * 0.145, H * 0.82); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.945, 0); ctx.lineTo(W * 0.855, H * 0.82); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  // Centre post and overhead brow with a riveted sun visor.
+  ctx.fillRect(W * 0.494, 0, W * 0.012, H * 0.2);
+  ctx.fillRect(0, 0, W, H * 0.045);
   ctx.beginPath();
-  ctx.moveTo(W * 0.07, H); ctx.lineTo(W * 0.1, H * 0.815);
-  ctx.quadraticCurveTo(W * 0.5, H * 0.765, W * 0.9, H * 0.815);
-  ctx.lineTo(W * 0.93, H); ctx.closePath();
-  const panel = ctx.createLinearGradient(0, H * 0.78, 0, H);
-  panel.addColorStop(0, '#2c3540'); panel.addColorStop(1, '#141a22');
-  ctx.fillStyle = panel; ctx.fill();
+  ctx.moveTo(W * 0.3, H * 0.045); ctx.lineTo(W * 0.7, H * 0.045);
+  ctx.lineTo(W * 0.68, H * 0.105); ctx.lineTo(W * 0.32, H * 0.105); ctx.closePath();
+  ctx.fillStyle = 'rgba(38,48,62,0.92)'; ctx.fill();
+  ctx.fillStyle = '#ffb347';
+  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(W * (0.35 + i * 0.05), H * 0.075, 2.4, 0, 7); ctx.fill(); }
+  // Instrument panel shell with a padded glareshield lip.
   ctx.beginPath();
-  ctx.moveTo(W * 0.1, H * 0.815);
-  ctx.quadraticCurveTo(W * 0.5, H * 0.765, W * 0.9, H * 0.815);
-  ctx.lineWidth = 3; ctx.strokeStyle = '#ff7a1a'; ctx.stroke();
-  // Orange cowling rising over the panel, prop disc turning over it.
+  ctx.moveTo(W * 0.06, H); ctx.lineTo(W * 0.1, H * 0.8);
+  ctx.quadraticCurveTo(W * 0.5, H * 0.735, W * 0.9, H * 0.8);
+  ctx.lineTo(W * 0.94, H); ctx.closePath();
+  const panelGrad = ctx.createLinearGradient(0, H * 0.75, 0, H);
+  panelGrad.addColorStop(0, '#333f4e'); panelGrad.addColorStop(0.25, '#232d3a'); panelGrad.addColorStop(1, '#121922');
+  ctx.fillStyle = panelGrad; ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(W * 0.36, H * 0.845);
-  ctx.quadraticCurveTo(W * 0.42, H * 0.735, W * 0.5, H * 0.725);
-  ctx.quadraticCurveTo(W * 0.58, H * 0.735, W * 0.64, H * 0.845);
+  ctx.moveTo(W * 0.1, H * 0.8);
+  ctx.quadraticCurveTo(W * 0.5, H * 0.735, W * 0.9, H * 0.8);
+  ctx.lineWidth = 7; ctx.strokeStyle = '#0d1219'; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(W * 0.1, H * 0.8);
+  ctx.quadraticCurveTo(W * 0.5, H * 0.735, W * 0.9, H * 0.8);
+  ctx.lineWidth = 2.4; ctx.strokeStyle = '#ff7a1a'; ctx.stroke();
+  // Panel screws and a placard, because aeroplanes have both.
+  ctx.fillStyle = '#8fa6bc';
+  for (const fx of [0.13, 0.3, 0.7, 0.87]) { ctx.beginPath(); ctx.arc(W * fx, H * 0.825, 3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,211,62,0.9)';
+  ctx.fillRect(W * 0.04, H * 0.845, W * 0.062, H * 0.032);
+  ctx.fillStyle = '#3a2c00'; ctx.font = `800 ${Math.round(H * 0.02)}px sans-serif`;
+  ctx.textAlign = 'center'; ctx.fillText('SAR · KESTREL', W * 0.071, H * 0.868);
+  // Orange cowling and prop disc, low and small — the nose, not the view.
+  ctx.beginPath();
+  ctx.moveTo(W * 0.395, H * 0.79);
+  ctx.quadraticCurveTo(W * 0.44, H * 0.705, W * 0.5, H * 0.695);
+  ctx.quadraticCurveTo(W * 0.56, H * 0.705, W * 0.605, H * 0.79);
   ctx.closePath();
-  const cowl = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.86);
+  const cowl = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.8);
   cowl.addColorStop(0, '#ff8a28'); cowl.addColorStop(1, '#c74e08');
   ctx.fillStyle = cowl; ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(W / 2, H * 0.665, W * 0.14, H * 0.26, 0, 0, 7);
-  ctx.fillStyle = `rgba(40,36,34,${0.07 + p.throttle * 0.11})`; ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(W / 2, H * 0.665, W * 0.14, H * 0.26, 0, 0, 7);
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(40,36,34,0.2)'; ctx.stroke();
+  ctx.ellipse(W / 2, H * 0.635, W * 0.115, H * 0.215, 0, 0, 7);
+  ctx.fillStyle = `rgba(40,36,34,${0.06 + p.throttle * 0.1})`; ctx.fill();
   const a = p.propAngle;
   ctx.beginPath();
-  ctx.moveTo(W / 2 - Math.cos(a) * W * 0.135, H * 0.665 - Math.sin(a) * H * 0.25);
-  ctx.lineTo(W / 2 + Math.cos(a) * W * 0.135, H * 0.665 + Math.sin(a) * H * 0.25);
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(34,30,28,0.26)'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(W / 2, H * 0.7, 9, 0, 7);
+  ctx.moveTo(W / 2 - Math.cos(a) * W * 0.11, H * 0.635 - Math.sin(a) * H * 0.205);
+  ctx.lineTo(W / 2 + Math.cos(a) * W * 0.11, H * 0.635 + Math.sin(a) * H * 0.205);
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(34,30,28,0.3)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H * 0.675, 8, 0, 7);
   ctx.fillStyle = '#e85d0c'; ctx.fill();
+  // Frost creeping in from the windshield corners as the wing ices.
+  if (p.icing > 0.08) {
+    for (const side of [0, 1]) {
+      const cx = side ? W : 0;
+      const frost = ctx.createRadialGradient(cx, 0, 10, cx, 0, W * 0.34 * p.icing + 60);
+      frost.addColorStop(0, `rgba(225,242,255,${0.55 * p.icing})`);
+      frost.addColorStop(1, 'rgba(225,242,255,0)');
+      ctx.fillStyle = frost;
+      ctx.fillRect(side ? W * 0.6 : 0, 0, W * 0.4, H * 0.55);
+    }
+  }
 }
 
 function drawSnowfall(ctx, W, H, state) {
